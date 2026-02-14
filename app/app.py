@@ -15,22 +15,25 @@ from email.message import EmailMessage
 
 load_dotenv()
 
+# Configuración de base de datos y clima
 url_base_datos = os.getenv("DATABASE_URL", "sqlite:///contacto.db")
 clave_api_clima = os.getenv("WEATHER_API_KEY", "")
 ciudad_clima = os.getenv("WEATHER_CITY", "Quito")
 unidades_clima = os.getenv("WEATHER_UNITS", "metric")
 idioma_clima = os.getenv("WEATHER_LANG", "es")
 
-smtp_host = os.getenv("SMTP_HOST", "")
-smtp_puerto = int(os.getenv("SMTP_PORT", "587"))
-smtp_usuario = os.getenv("SMTP_USER", "")
-smtp_clave = os.getenv("SMTP_PASS", "")
-smtp_desde = os.getenv("SMTP_FROM", smtp_usuario)
-smtp_tls = os.getenv("SMTP_TLS", "true").lower() == "true"
+# Configuración SMTP
+servidor_smtp = os.getenv("SMTP_HOST", "")
+puerto_smtp = int(os.getenv("SMTP_PORT", "587"))
+usuario_smtp = os.getenv("SMTP_USER", "")
+clave_smtp = os.getenv("SMTP_PASS", "")
+remitente_smtp = os.getenv("SMTP_FROM", usuario_smtp)
+usar_tls_smtp = os.getenv("SMTP_TLS", "true").lower() == "true"
 
-ftp_host = os.getenv("FTP_HOST", "")
-ftp_user = os.getenv("FTP_USER", "")
-ftp_pass = os.getenv("FTP_PASS", "")
+# Configuración FTP
+servidor_ftp = os.getenv("FTP_HOST", "")
+usuario_ftp = os.getenv("FTP_USER", "")
+clave_ftp = os.getenv("FTP_PASS", "")
 
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY", "dev-secret")
@@ -87,7 +90,7 @@ def guardar_contacto():
     return redirect(url_for("pagina_inicio"))
 
 
-@app.get("/weather")
+@app.get("/clima-datos")
 def clima():
     if clave_api_clima:
         return clima_openweather()
@@ -95,62 +98,63 @@ def clima():
 
 
 def clima_openweather():
-    url = "https://api.openweathermap.org/data/2.5/weather"
-    params = {
+    direccion = "https://api.openweathermap.org/data/2.5/weather"
+    parametros = {
         "q": ciudad_clima,
         "appid": clave_api_clima,
         "units": unidades_clima,
         "lang": idioma_clima,
     }
     try:
-        respuesta = requests.get(url, params=params, timeout=10)
+        respuesta = requests.get(direccion, params=parametros, timeout=10)
         respuesta.raise_for_status()
-        data = respuesta.json()
+        datos = respuesta.json()
     except requests.RequestException:
         return jsonify({"error": "No se pudo obtener el clima"}), 502
 
     clima_actual = {
-        "ciudad": data.get("name"),
-        "temperatura": data.get("main", {}).get("temp"),
-        "humedad": data.get("main", {}).get("humidity"),
-        "descripcion": (data.get("weather") or [{}])[0].get("description"),
-        "viento": data.get("wind", {}).get("speed"),
+        "ciudad": datos.get("name"),
+        "temperatura": datos.get("main", {}).get("temp"),
+        "humedad": datos.get("main", {}).get("humidity"),
+        "descripcion": (datos.get("weather") or [{}])[0].get("description"),
+        "viento": datos.get("wind", {}).get("speed"),
+        "proveedor": "OpenWeatherMap"
     }
     return jsonify(clima_actual)
 
 
 def clima_open_meteo():
     try:
-        geo = requests.get(
+        geo_resp = requests.get(
             "https://geocoding-api.open-meteo.com/v1/search",
             params={"name": ciudad_clima, "count": 1, "language": idioma_clima, "format": "json"},
             timeout=10,
         )
-        geo.raise_for_status()
-        geo_data = geo.json()
-        resultados = geo_data.get("results") or []
+        geo_resp.raise_for_status()
+        geo_datos = geo_resp.json()
+        resultados = geo_datos.get("results") or []
         if not resultados:
             return jsonify({"error": "Ciudad no encontrada"}), 404
         ubicacion = resultados[0]
-        lat = ubicacion.get("latitude")
-        lon = ubicacion.get("longitude")
+        latitud = ubicacion.get("latitude")
+        longitud = ubicacion.get("longitude")
 
-        forecast = requests.get(
+        pronostico = requests.get(
             "https://api.open-meteo.com/v1/forecast",
             params={
-                "latitude": lat,
-                "longitude": lon,
+                "latitude": latitud,
+                "longitude": longitud,
                 "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
                 "timezone": "auto",
             },
             timeout=10,
         )
-        forecast.raise_for_status()
-        data = forecast.json()
+        pronostico.raise_for_status()
+        datos = pronostico.json()
     except requests.RequestException:
         return jsonify({"error": "No se pudo obtener el clima"}), 502
 
-    actual = data.get("current", {})
+    actual = datos.get("current", {})
     codigo = actual.get("weather_code")
     clima_actual = {
         "ciudad": ubicacion.get("name"),
@@ -158,6 +162,7 @@ def clima_open_meteo():
         "humedad": actual.get("relative_humidity_2m"),
         "descripcion": descripcion_codigo_clima(codigo),
         "viento": actual.get("wind_speed_10m"),
+        "proveedor": "Open-Meteo"
     }
     return jsonify(clima_actual)
 
@@ -199,22 +204,22 @@ def descripcion_codigo_clima(codigo: Optional[int]) -> str:
 
 
 def enviar_acuse(destinatario: str, nombre: str) -> Optional[str]:
-    if not (smtp_host and smtp_usuario and smtp_clave and smtp_desde):
+    if not (servidor_smtp and usuario_smtp and clave_smtp and remitente_smtp):
         return None
 
     mensaje = EmailMessage()
     mensaje["Subject"] = "Acuse de recibido"
-    mensaje["From"] = smtp_desde
+    mensaje["From"] = remitente_smtp
     mensaje["To"] = destinatario
     mensaje.set_content(
         f"Hola {nombre},\n\nHemos recibido tu mensaje y te responderemos pronto.\n\nSaludos."
     )
 
     try:
-        with smtplib.SMTP(smtp_host, smtp_puerto, timeout=10) as servidor:
-            if smtp_tls:
+        with smtplib.SMTP(servidor_smtp, puerto_smtp, timeout=10) as servidor:
+            if usar_tls_smtp:
                 servidor.starttls()
-            servidor.login(smtp_usuario, smtp_clave)
+            servidor.login(usuario_smtp, clave_smtp)
             servidor.send_message(mensaje)
     except Exception:
         return None
@@ -224,7 +229,7 @@ def enviar_acuse(destinatario: str, nombre: str) -> Optional[str]:
 
 def subir_ftp(nombre: str, email: str, mensaje: str) -> None:
     """Sube el contacto a un servidor FTP."""
-    if not (ftp_host and ftp_user and ftp_pass):
+    if not (servidor_ftp and usuario_ftp and clave_ftp):
         return
 
     contenido = {
@@ -236,12 +241,51 @@ def subir_ftp(nombre: str, email: str, mensaje: str) -> None:
     archivo_bytes = io.BytesIO(json.dumps(contenido, indent=2).encode('utf-8'))
     nombre_archivo = f"contacto_{int(datetime.now().timestamp())}.json"
 
+    print(f"Conectando al FTP {servidor_ftp}...")
     try:
-        with ftplib.FTP(ftp_host) as ftp:
-            ftp.login(user=ftp_user, passwd=ftp_pass)
+        # Intento de conexión segura
+        try:
+            print("Probando conexión segura TLS...")
+            ftp = ftplib.FTP_TLS()
+            ftp.connect(host=servidor_ftp, port=21)
+            ftp.login(user=usuario_ftp, passwd=clave_ftp)
+            ftp.prot_p() 
+            print("Conexión segura lista.")
+        except Exception as error_tls:
+            print(f"Falla TLS ({error_tls}), probando plano...")
+            ftp = ftplib.FTP()
+            ftp.connect(host=servidor_ftp, port=21) 
+            ftp.login(user=usuario_ftp, passwd=clave_ftp)
+        
+        # Modo pasivo por defecto
+        try:
+            ftp.set_pasv(True)
+            print("Subiendo en modo pasivo...")
             ftp.storbinary(f"STOR {nombre_archivo}", archivo_bytes)
+        except Exception as error_pasv:
+            print(f"Falla pasivo ({error_pasv}), probando activo...")
+            archivo_bytes.seek(0)
+            ftp.set_pasv(False) 
+            ftp.storbinary(f"STOR {nombre_archivo}", archivo_bytes)
+            
+        print("Archivo subido.")
+        ftp.quit()
+
     except Exception as e:
-        print(f"Error FTP: {e}")
+        print(f"Error en FTP: {e}")
+        # Guardar localmente
+        try:
+            ruta_local = f"/app/ftp_data/{nombre_archivo}"
+            print(f"Guardando localmente en {ruta_local}...")
+            archivo_bytes.seek(0)
+            with open(ruta_local, "wb") as f_local:
+                f_local.write(archivo_bytes.getbuffer())
+            print(f"Guardado local exitoso: {nombre_archivo}")
+        except Exception as e_local:
+             print(f"Error guardando local: {e_local}")
+
+        import traceback
+        traceback.print_exc()
 
 
 if __name__ == "__main__":

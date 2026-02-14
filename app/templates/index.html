@@ -1,5 +1,6 @@
 ﻿<!doctype html>
 <html lang="es">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,25 +8,26 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css', v='6') }}" />
   <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script> <!-- Optional for icons -->
 </head>
+
 <body>
   <main class="page">
     <header class="topbar">
       <div class="brand">Corporativo</div>
       <nav class="nav-links">
-        <button onclick="scrollToSection('contact')">Contacto</button>
-        <button onclick="scrollToSection('weather')">Clima</button>
+        <button onclick="irASeccion('contacto')">Contacto</button>
+        <button onclick="irASeccion('clima')">Clima</button>
       </nav>
     </header>
 
     <!-- Contact Section -->
-    <section id="contact" class="card contact-section">
+    <section id="contacto" class="card contact-section">
       <h2 class="section-title">Contáctanos</h2>
       <p class="section-desc">Estamos aquí para ayudarte. Envíanos un mensaje.</p>
 
       {% with messages = get_flashed_messages() %}
-        {% if messages %}
-          <div class="alert">{{ messages[0] }}</div>
-        {% endif %}
+      {% if messages %}
+      <div class="alert">{{ messages[0] }}</div>
+      {% endif %}
       {% endwith %}
 
       <form method="post" action="/contacto" class="form-grid">
@@ -45,32 +47,51 @@
           <button type="submit" class="btn-primary">Guardar Mensaje</button>
         </div>
       </form>
+
+      <div class="contact-list">
+        <h3 class="list-title">Mensajes Recientes</h3>
+        {% if contactos %}
+        {% for c in contactos %}
+        <div class="contact-item">
+          <div class="item-header">
+            <span class="item-name">{{ c.nombre }}</span>
+            <span class="item-email">{{ c.email }}</span>
+          </div>
+          <div class="item-message">{{ c.mensaje }}</div>
+          <div class="item-date">{{ c.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="list-empty">Aún no hay mensajes registrados.</div>
+        {% endif %}
+      </div>
     </section>
 
     <!-- Weather Section -->
-    <section id="weather" class="card weather-section">
+    <section id="clima" class="card weather-section">
       <h2 class="section-title">Reporte de Clima</h2>
       <p class="section-desc">Consulta el clima actual en tiempo real.</p>
-      
+
       <div style="text-align: center;">
-        <button id="btn-clima" class="btn-primary" style="background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);">
+        <button id="btn-clima" class="btn-primary"
+          style="background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);">
           Ver Clima Actual
         </button>
       </div>
 
-      <div id="clima-resultado" class="clima-display">
-        <div id="city-name" style="font-size: 1.2rem; opacity: 0.9;"></div>
-        <div id="temp" class="temp-large"></div>
-        <div id="desc" style="text-transform: capitalize; font-size: 1.5rem; margin-bottom: 20px;"></div>
-        
+      <div id="resultado-clima" class="clima-display">
+        <div id="nombre-ciudad" style="font-size: 1.2rem; opacity: 0.9;"></div>
+        <div id="temperatura" class="temp-large"></div>
+        <div id="descripcion" style="text-transform: capitalize; font-size: 1.5rem; margin-bottom: 20px;"></div>
+
         <div class="clima-details">
           <div>
             <div style="font-size: 0.9rem; opacity: 0.8;">Humedad</div>
-            <div id="humidity" style="font-weight: 600;"></div>
+            <div id="humedad" style="font-weight: 600;"></div>
           </div>
           <div>
             <div style="font-size: 0.9rem; opacity: 0.8;">Viento</div>
-            <div id="wind" style="font-weight: 600;"></div>
+            <div id="viento" style="font-weight: 600;"></div>
           </div>
         </div>
       </div>
@@ -78,46 +99,61 @@
   </main>
 
   <script>
-    function scrollToSection(id) {
+    function irASeccion(id) {
       document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
     }
 
-    const btn = document.getElementById('btn-clima');
-    const out = document.getElementById('clima-resultado');
-    const cityName = document.getElementById('city-name');
-    const tempEl = document.getElementById('temp');
-    const descEl = document.getElementById('desc');
-    const humEl = document.getElementById('humidity');
-    const windEl = document.getElementById('wind');
+    const boton = document.getElementById('btn-clima');
+    const contenedor = document.getElementById('resultado-clima');
+    const nombre_ciudad = document.getElementById('nombre-ciudad');
+    const elemento_temp = document.getElementById('temperatura');
+    const elemento_desc = document.getElementById('descripcion');
+    const elemento_humedad = document.getElementById('humedad');
+    const elemento_viento = document.getElementById('viento');
 
-    btn.addEventListener('click', async () => {
-      btn.textContent = 'Cargando...';
+    boton.addEventListener('click', async () => {
+      boton.textContent = 'Cargando...';
       try {
-        const resp = await fetch('/weather');
-        const data = await resp.json();
-        
-        btn.textContent = 'Actualizar Clima';
+        const respuesta = await fetch('/clima-datos');
+        const datos = await respuesta.json();
 
-        if (!resp.ok) {
-          alert(data.error || 'Error al consultar clima');
+        boton.textContent = 'Actualizar Clima';
+
+        if (!respuesta.ok) {
+          alert(datos.error || 'Error al consultar clima');
           return;
         }
 
-        cityName.textContent = data.ciudad;
-        tempEl.innerHTML = `${Math.round(data.temperatura)}&deg;`;
-        descEl.textContent = data.descripcion;
-        humEl.textContent = `${data.humedad}%`;
-        windEl.textContent = `${data.viento} m/s`;
+        nombre_ciudad.textContent = datos.ciudad;
+        elemento_temp.innerHTML = `${Math.round(datos.temperatura)}&deg;`;
+        elemento_desc.textContent = datos.descripcion;
+        elemento_humedad.textContent = `${datos.humedad}%`;
+        elemento_viento.textContent = `${datos.viento} m/s`;
 
-        out.classList.remove('visible');
-        void out.offsetWidth; // trigger reflow
-        out.classList.add('visible');
+        // Mostrar proveedor
+        const elemento_prov = document.createElement('div');
+        elemento_prov.style.fontSize = '0.8rem';
+        elemento_prov.style.marginTop = '15px';
+        elemento_prov.style.opacity = '0.6';
+        elemento_prov.textContent = `Fuente: ${datos.proveedor}`;
 
-      } catch (err) {
-        btn.textContent = 'Ver Clima Actual';
+        // Limpiar proveedores anteriores si existen
+        const prov_existente = contenedor.querySelector('.proveedor-badge');
+        if (prov_existente) prov_existente.remove();
+
+        elemento_prov.classList.add('proveedor-badge');
+        contenedor.appendChild(elemento_prov);
+
+        contenedor.classList.remove('visible');
+        void contenedor.offsetWidth; // reiniciar animacion
+        contenedor.classList.add('visible');
+
+      } catch (error) {
+        boton.textContent = 'Ver Clima Actual';
         alert('Error de conexión');
       }
     });
   </script>
 </body>
+
 </html>

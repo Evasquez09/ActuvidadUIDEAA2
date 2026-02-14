@@ -8,6 +8,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - ./ftp_data:/app/ftp_data
     networks:
       - appnet
   db:
@@ -21,7 +23,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d contacto_db"]
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d contacto_db" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -30,6 +32,7 @@ services:
 
 volumes:
   pgdata:
+
 
 networks:
   appnet:

@@ -36,7 +36,7 @@ body {
   gap: 40px;
 }
 
-/* Header */
+/* Encabezado */
 .topbar {
   background: var(--surface);
   backdrop-filter: blur(10px);
@@ -74,7 +74,7 @@ body {
   color: var(--primary);
 }
 
-/* Cards */
+/* Tarjetas */
 .card {
   background: var(--surface);
   backdrop-filter: blur(10px);
@@ -100,7 +100,7 @@ body {
   margin-bottom: 24px;
 }
 
-/* Form */
+/* Formulario */
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -166,7 +166,7 @@ textarea:focus {
   transform: translateY(0);
 }
 
-/* Clima Section */
+/* Seccion Clima */
 .clima-display {
   background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);
   border-radius: 12px;
@@ -175,7 +175,7 @@ textarea:focus {
   color: white;
   margin-top: 20px;
   display: none;
-  /* Hidden by default until fetched */
+  /* Oculto por defecto */
 }
 
 .clima-display.visible {
@@ -197,7 +197,7 @@ textarea:focus {
   font-size: 1.1rem;
 }
 
-/* Alert */
+/* Alerta */
 .alert {
   background: #c6f6d5;
   color: #22543d;
@@ -241,4 +241,72 @@ textarea:focus {
   .form-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Lista de Contactos */
+.contact-list {
+  margin-top: 30px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  padding-top: 20px;
+}
+
+.list-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin-bottom: 16px;
+  color: var(--text-main);
+}
+
+.contact-item {
+  background: rgba(255, 255, 255, 0.6);
+  padding: 16px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.03);
+  transition: background 0.2s;
+}
+
+.contact-item:last-child {
+  margin-bottom: 0;
+}
+
+.contact-item:hover {
+  background: white;
+}
+
+.item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.item-name {
+  font-weight: 600;
+  color: var(--primary-dark);
+}
+
+.item-email {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.item-message {
+  font-size: 0.95rem;
+  color: var(--text-main);
+  line-height: 1.4;
+}
+
+.item-date {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 6px;
+  text-align: right;
+}
+
+.list-empty {
+  text-align: center;
+  color: var(--text-muted);
+  font-style: italic;
+  padding: 20px;
 }
